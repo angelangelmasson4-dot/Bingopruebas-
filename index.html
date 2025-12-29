@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMEGA Bingo - Compra, Reserva y Administración</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght=700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-storage-compat.js"></script>
+
+    <script>
+        // 🚨 PASO CLAVE 1: CONFIGURACIÓN DE FIREBASE 🚨
+        // Reemplaza los valores de 'XXXXX' con tus propias credenciales de Firebase.
+        const firebaseConfig = {
+        apiKey: "AIzaSyCwrGuhYZkfnH-Yva8CwaEMfEYhzCByrRA",
+        authDomain: "omegareserva369-34542.firebaseapp.com",
+        databaseURL: "https://omegareserva369-34542-default-rtdb.firebaseio.com",
+        projectId: "omegareserva369-34542",
+        storageBucket: "omegareserva369-34542.firebasestorage.app",
+        messagingSenderId: "1023263517856",
+        appId: "1:1023263517856:web:8dec670aac92b8693a6dc5"
+        };
+        
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const storage = firebase.storage();
+        const auth = firebase.auth();
+        // ---------------------------------------------------
+    </script>
+    
+    <style>
+        /* ESTILOS BASE: Gradiente Morado y Animaciones */
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(-45deg, #7e22ce, #a855f7, #6b21a8, #8b5cf6);
+            background-size: 400% 400%;
+            animation: gradient-flow 15s ease infinite;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradient-flow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .bingo-card-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            border: 4px solid #800080;
+        }
+
+        #footer-logo { max-width: 150px; height: auto; }
+
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(0deg); }
+            20%, 80% { transform: rotate(-0.5deg); }
+            40%, 60% { transform: rotate(0.5deg); }
+        }
+        .animate-wiggle { animation: wiggle 0.4s ease-in-out; }
+        
+        .copy-btn { cursor: pointer; transition: color 0.15s; }
+        .copy-btn:hover { color: #d1d5db; }
+
+        /* ESTILOS MODAL */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none; 
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            overflow-y: auto; 
+            padding: 20px 0;
+        }
+        .modal-content {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            width: 90%;
+            max-width: 560px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        /* * ESTILOS DE BOTONES DE CARTÓN (MODIFICADOS) */
+        .card-item-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .card-item-container:hover { transform: scale(1.05); }
+
+        .bingo-ball {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: 900;
+            border-radius: 50%;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: background-color 0.1s, transform 0.1s;
+        }
+        
+        .ver-tag {
+            font-size: 11px;
+            font-weight: bold;
+            background-color: #fcd34d; /* Amarillo para 'Ver' */
+            color: #1f2937;
+            padding: 0 6px;
+            margin-top: 4px;
+            border-radius: 4px;
+            border: 1px solid #fbbf24;
+            user-select: none;
+        }
+
+        /* Colores de estado del cartón (NUEVOS ESTADOS) */
+        .status-available .bingo-ball {
+            background-color: #6b21a8; /* Morado: Disponible */
+            color: white;
+            border: 2px solid #5b21b6;
+        }
+        .status-selected .bingo-ball {
+            background-color: #fcd34d; /* Amarillo: Seleccionado (temporalmente por el jugador) */
+            color: #1f2937; 
+            border: 2px solid #fbbf24;
+            transform: scale(1.08);
+            box-shadow: 0 6px 10px rgba(0,0,0,0.4);
+        }
+        .status-reserved .bingo-ball {
+            background-color: #f97316; /* NARANJA: Reservado por otro jugador (temporalmente con comprobante pendiente) */
+            color: white; 
+            opacity: 0.9;
+            border: 2px solid #ea580c;
+        }
+        .status-sold .bingo-ball {
+            background-color: #22c55e; /* VERDE: Vendido (Confirmado por Admin) */
+            color: white;
+            opacity: 0.9; 
+            border: 2px solid #15803d;
+        }
+        .status-expired .bingo-ball {
+            background-color: #6b21a8; /* Morado: Expirado/Disponible (vuelve a disponible) */
+            color: white;
+            border: 2px solid #5b21b6;
+        }
+        
+        /* ESTILOS PARA TÍTULOS OMEGA */
+        .omega-title {
+            font-family: 'Poppins', sans-serif; 
+            font-weight: 900; 
+            font-size: 3rem; 
+            line-height: 1;
+            text-shadow: 
+                -2px -2px 0 #5b21b6, 
+                 2px -2px 0 #5b21b6, 
+                -2px  2px 0 #5b21b6, 
+                 2px  2px 0 #5b21b6, 
+                0px   4px 0 #5b21b6, 
+                0px   8px 15px rgba(0,0,0,0.4); 
+            color: #fcd34d; 
+            display: inline-block; 
+            animation: bounce-in 1s ease-out; 
+        }
+
+        .omega-subtitle {
+            font-family: 'Poppins', sans-serif;
+            font-weight: 700;
+            color: #fca311; 
+            text-shadow: 1px 1px 0 #a855f7;
+        }
+
+        @keyframes bounce-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+
+        /* Estilos del Cronómetro */
+        #countdownTimer {
+            font-size: 2.5rem; 
+            font-weight: 900; 
+            color: #fcd34d; 
+            text-shadow: 2px 2px 0 #5b21b6; 
+            line-height: 1;
+        }
+        
+        #paymentTimer {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #dc2626; /* Rojo para el cronómetro de pago */
+            text-shadow: 1px 1px 0 #fee2e2;
+        }
+        
+        .admin-panel {
+            min-height: 80vh;
+            background: #ffffff;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+        }
+
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="adminPanel" class="admin-panel hidden">
+        <h1 class="text-3xl font-extrabold text-purple-800 mb-6 border-b pb-2">🔑 Panel de Administración OMEGA Bingo</h1>
+        
+        <div id="adminLogin" class="max-w-md mx-auto p-6 bg-gray-50 rounded-lg shadow-lg">
+            <h2 class="text-xl font-bold text-gray-700 mb-4">Acceso de Administrador</h2>
+            <input type="email" id="adminEmail" placeholder="Correo Electrónico" class="w-full p-3 border border-gray-300 rounded-lg mb-3" required>
+            <input type="password" id="adminPassword" placeholder="Contraseña" class="w-full p-3 border border-gray-300 rounded-lg mb-4" required>
+            <button onclick="adminLogin()" class="w-full px-4 py-2 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition">Iniciar Sesión</button>
+            <p id="adminLoginError" class="text-red-500 text-sm mt-3 hidden"></p>
+        </div>
+
+        <div id="adminDashboard" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                 <h2 class="text-2xl font-bold text-gray-800">Tablas Pendientes de Confirmación (<span id="pendingCount">0</span>)</h2>
+                 <button onclick="adminLogout()" class="px-4 py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition">Cerrar Sesión</button>
+            </div>
+           
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="pendingCardsList">
+                </div>
+            
+            <h2 class="text-2xl font-bold text-gray-800 mt-10 mb-6 border-t pt-6">Tablas Vendidas Confirmadas (<span id="soldCount">0</span>)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="soldCardsList">
+                </div>
+        </div>
+    </div>
+    
+    <div id="clientContent">
+        <div class="max-w-xl mx-auto p-4 md:p-8">
+            
+            <div class="bg-yellow-400 p-4 rounded-t-xl text-center shadow-lg border-b-2 border-purple-800 mb-4">
+                <p class="font-bold text-lg text-gray-900">
+                    ¡DOMINGO <span id="bingoDate">16/11/25</span>!
+                </p>
+                <div class="mt-2 p-2 bg-purple-800 rounded-lg">
+                    <p class="text-white text-sm">Comienza en:</p>
+                    <div id="countdownTimer" class="text-4xl">--:--:--</div>
+                </div>
+            </div>
+            
+            <div class="bg-yellow-400 p-3 text-center shadow-lg border-b-2 border-purple-800">
+                <p class="font-bold text-lg text-gray-900">
+                    Costo de la Tabla (4 Cartas): Bs. <span id="cardCost">300,00</span>
+                </p>
+            </div>
+            
+            <div class="bg-purple-800 p-4 rounded-b-xl text-center mb-8 shadow-lg">
+                <p class="text-purple-100 text-sm">Tablas Disponibles:</p>
+                <p class="text-4xl font-extrabold text-white" id="availableCount">75</p>
+            </div>
+
+            <header class="text-center mb-8">
+                <h1 class="omega-title">OMEGA Bingo</h1>
+                <p class="omega-subtitle mt-1">Elige tus números de tabla y paga de forma sencilla.</p>
+            </header>
+
+            <div class="bg-white p-6 rounded-xl shadow-2xl mb-8 border-t-4 border-purple-600">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                    Datos para Pago Móvil
+                </h2>
+                
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <span class="text-gray-600 font-semibold">Banco:</span>
+                        <span id="bankInfo" class="text-gray-900 font-extrabold flex items-center">
+                            0108 (Provincial BBVA)
+                            <svg onclick="copyToClipboard('0108')" class="copy-btn w-4 h-4 ml-2 text-gray-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"></path><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3h-2a3 3 0 01-3-3H6zm8 6a1 1 0 100-2 1 1 0 000 2z"></path></svg>
+                        </span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <span class="text-gray-600 font-semibold">Cédula:</span>
+                        <span id="idInfo" class="text-gray-900 font-extrabold flex items-center">
+                            V25822059
+                            <svg onclick="copyToClipboard('V25822059')" class="copy-btn w-4 h-4 ml-2 text-gray-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"></path><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3h-2a3 3 0 01-3-3H6zm8 6a1 1 0 100-2 1 1 0 000 2z"></path></svg>
+                        </span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                        <span class="text-gray-600 font-semibold">Teléfono:</span>
+                        <span id="phoneInfo" class="text-gray-900 font-extrabold flex items-center">
+                            04129546751
+                            <svg onclick="copyToClipboard('04129546751')" class="copy-btn w-4 h-4 ml-2 text-gray-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"></path><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3h-2a3 3 0 01-3-3H6zm8 6a1 1 0 100-2 1 1 0 000 2z"></path></svg>
+                        </span>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-500 mt-4 text-center">Toca el ícono de al lado para copiar la información.</p>
+            </div>
+
+            <div class="mb-10 text-center">
+                 <button 
+                    onclick="showCardSelectionModal()" 
+                    class="w-full px-6 py-3 bg-yellow-400 text-gray-900 font-extrabold text-xl rounded-lg hover:bg-yellow-500 transition duration-150 shadow-xl active:scale-[0.98] uppercase"
+                >
+                    Comprar Tablas
+                </button>
+            </div>
+            
+            <div class="mb-10 text-center">
+                 <button 
+                    onclick="showAdminPanel()" 
+                    class="w-full px-6 py-3 bg-purple-600 text-white font-extrabold text-lg rounded-lg hover:bg-purple-700 transition duration-150 shadow-xl active:scale-[0.98] uppercase"
+                >
+                    Acceso Admin
+                </button>
+            </div>
+
+            <div class="text-center mb-4">
+                <h2 class="text-xl font-bold text-white drop-shadow-md">Consulta tu Tabla Asignada</h2>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-2xl mb-8 border-t-4 border-purple-600">
+                <h3 class="text-lg font-bold text-gray-800 mb-3">Busca tu Tabla por Teléfono</h3>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input 
+                        type="tel" 
+                        id="searchPhoneInput" 
+                        placeholder="Teléfono del Jugador (Ej: 04121234567)"
+                        class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-xl"
+                    >
+                    <button 
+                        onclick="searchCardByPhone()" 
+                        class="w-full sm:w-auto px-6 py-3 bg-yellow-400 text-gray-900 font-semibold rounded-lg hover:bg-yellow-500 transition duration-150 shadow-xl active:scale-[0.98]"
+                    >
+                        Consultar
+                    </button>
+                </div>
+            </div>
+
+            <div id="phoneResultArea" class="hidden bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-2xl border-t-4 border-yellow-400 mb-8">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">
+                    Tablas de <span id="assignedPlayerNamePhone" class="text-purple-600 font-extrabold"></span>
+                </h2>
+                <div id="phoneCardsList" class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
+                    </div>
+                 <div class="mt-6 text-center">
+                    <p class="text-sm text-gray-600">Para descargar, usa la sección de "Ver Tabla Individual" más abajo con el número de tabla.</p>
+                </div>
+            </div>
+
+
+            <div class="bg-white p-6 rounded-xl shadow-2xl mb-8 border-t-4 border-purple-600">
+                <h3 class="text-lg font-bold text-gray-800 mb-3">Ver Tabla Individual (¡TODAS LAS TABLAS!)</h3>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input 
+                        type="number" 
+                        id="cardNumberInput" 
+                        placeholder="Número de Tabla (Ej: 23)"
+                        class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 shadow-xl"
+                    >
+                    <button 
+                        onclick="searchCard()" 
+                        class="w-full sm:w-auto px-6 py-3 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition duration-150 shadow-xl active:scale-[0.98]"
+                    >
+                        Ver Tabla
+                    </button>
+                </div>
+            </div>
+
+            <div id="messageArea" class="text-center p-4 mb-4 text-sm text-red-700 bg-red-100 border border-purple-400 rounded-lg hidden">
+            </div>
+
+            <div id="resultArea" class="hidden bg-white/95 backdrop-blur-sm p-6 rounded-xl shadow-2xl border-t-4 border-purple-600">
+                <h2 class="text-xl font-bold text-gray-800 mb-2">
+                    Tabla N° <span id="displayedCardNumber" class="text-purple-600"></span>
+                </h2>
+                <p class="text-gray-700 mb-4">
+                    Asignado al jugador: <span id="assignedPlayerName" class="font-extrabold text-purple-600 text-lg"></span>
+                </p>
+                
+                <div id="bingoCardDisplay" class="flex justify-center mt-4">
+                </div>
+
+                <div class="mt-6 text-center">
+                    <a 
+                        id="downloadLink" 
+                        href="#" 
+                        download="Tabla_Bingo.png"
+                        class="inline-block px-8 py-3 bg-green-500 text-white font-semibold rounded-lg hover:bg-green-600 transition duration-150 shadow-lg active:scale-[0.98]"
+                    >
+                        Descargar Tabla
+                    </a>
+                </div>
+            </div>
+
+            <div class="mt-12 text-center text-purple-100">
+                 <div class="flex justify-center space-x-4 mb-4">
+                    <a href="https://facebook.com/OMEGABingo" target="_blank" class="text-2xl text-purple-200 hover:text-white transition duration-200"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/2021_Facebook_icon.svg/48px-2021_Facebook_icon.svg.png" alt="Facebook" class="w-8 h-8 rounded-full"></a>
+                    <a href="https://instagram.com/OMEGABingo" target="_blank" class="text-2xl text-purple-200 hover:text-white transition duration-200"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Instagram_icon.png/48px-Instagram_icon.png" alt="Instagram" class="w-8 h-8 rounded-full"></a>
+                    <a href="https://tiktok.com/OMEGABingo" target="_blank" class="text-2xl text-purple-200 hover:text-white transition duration-200"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/TikTok_logo.svg/48px-TikTok_logo.svg.png" alt="TikTok" class="w-8 h-8 rounded-full"></a>
+                    <a href="https://wa.me/584226431972" target="_blank" class="text-2xl text-purple-200 hover:text-white transition duration-200"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/WhatsApp.svg/48px-WhatsApp.svg.png" alt="WhatsApp" class="w-8 h-8 rounded-full"></a>
+                </div>
+                
+                <img 
+                    src="logo-omega-bingo.png" 
+                    alt="logo bingo omega" 
+                    class="mx-auto rounded-xl shadow-lg"
+                    id="footer-logo"
+                >
+                <p class="mt-4 text-sm drop-shadow-md">Para mas informacion consulta al Administrador Angel +584226431972</p>
+                <p class="mt-2 text-xs text-purple-200 drop-shadow-md">© Copyright 2025 OMEGA Bingo. Todos los derechos reservados.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="cardSelectionModal" class="modal" onclick="if(event.target.id === 'cardSelectionModal') hideCardSelectionModal()">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h3 class="text-2xl font-bold text-purple-800">Selecciona tus Tablas</h3>
+                <button onclick="hideCardSelectionModal()" class="text-gray-500 hover:text-gray-800 text-2xl font-semibold">&times;</button>
+            </div>
+
+            <div id="cardListContainer" class="max-h-80 overflow-y-auto p-2 grid grid-cols-6 gap-3 md:grid-cols-7 lg:grid-cols-8">
+                </div>
+
+            <div class="mt-6 text-center">
+                <p class="text-lg font-bold">Total a Pagar: <span id="totalCostDisplay" class="text-green-600">Bs. 0,00</span></p>
+                 <button 
+                    onclick="preparePayment()" 
+                    class="w-full mt-4 px-6 py-3 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition duration-150 shadow-xl active:scale-[0.98]"
+                >
+                    Continuar a Pago
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="cardPreviewModal" class="modal" onclick="if(event.target.id === 'cardPreviewModal') hideCardPreviewModal()">
+        <div class="modal-content !max-w-md">
+            <div class="flex justify-between items-start mb-4 border-b pb-2">
+                <h3 id="previewHeader" class="text-xl font-bold text-gray-800"></h3>
+                <button onclick="hideCardPreviewModal()" class="text-gray-500 hover:text-gray-800 text-2xl font-semibold">&times;</button>
+            </div>
+
+            <div class="card-preview-container p-3 text-center">
+                <h4 class="preview-title font-extrabold text-2xl mb-3">Cartón #<span id="previewCardNumber"></span></h4>
+                <div id="previewCardImage" class="flex justify-center">
+                    <img src="https://placehold.co/250x250/166534/fcd34d?text=TABLA%20PREVIEW" alt="Previsualización de Tabla" class="rounded-lg shadow-xl max-w-[250px] w-full"/>
+                </div>
+            </div>
+
+            <div class="mt-6 text-center">
+                <p class="text-sm font-semibold text-red-500 mb-3">Confirma si deseas elegir este cartón</p>
+                <div class="flex justify-center gap-4">
+                    <button id="previewLoQuieroBtn" 
+                        onclick="selectCardFromPreview()"
+                        class="px-6 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition duration-150 shadow-md active:scale-[0.98] flex items-center"
+                    >
+                        <svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
+                        LO QUIERO
+                    </button>
+                    <button 
+                        onclick="hideCardPreviewModal()"
+                        class="px-6 py-2 bg-gray-400 text-gray-900 font-semibold rounded-lg hover:bg-gray-500 transition duration-150 shadow-md active:scale-[0.98] flex items-center"
+                    >
+                         <svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                        No lo quiero
+                    </button>
+                </div>
+            </div>
+            <div class="mt-4">
+                 <button 
+                    onclick="hideCardPreviewModal(); showCardSelectionModal();" 
+                    class="w-full mt-2 px-6 py-3 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition duration-150 shadow-xl active:scale-[0.98]"
+                >
+                    Volver al Tablero
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="paymentProcessModal" class="modal" onclick="if(event.target.id === 'paymentProcessModal') hidePaymentProcessModal()">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h3 class="text-2xl font-bold text-purple-800">Proceso de Compra y Comprobante</h3>
+                <button onclick="hidePaymentProcessModal()" class="text-gray-500 hover:text-gray-800 text-2xl font-semibold">&times;</button>
+            </div>
+            
+            <p class="text-center font-bold text-sm text-gray-700 mb-4 bg-yellow-100 p-2 rounded flex items-center justify-center">
+                <svg class="w-5 h-5 mr-1 text-red-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.414-1.414L11 9.586V6z" clip-rule="evenodd"></path></svg>
+                Tienes <span id="paymentTimer" class="font-extrabold mx-1 text-red-600">05:00</span> para completar tu reserva.
+            </p>
+
+            <div class="space-y-4">
+                <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+                    <span class="text-gray-600 font-semibold">Monto Exacto:</span>
+                    <span id="paymentTotalCost" class="text-xl font-extrabold text-green-600">Bs. 0,00</span>
+                </div>
+                <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+                    <span class="text-gray-600 font-semibold">Banco Provincial (0108)</span>
+                    <span class="text-md font-bold text-gray-900">04129546751 / V25822059</span>
+                </div>
+                <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+                    <span class="text-gray-600 font-semibold">Tablas N°:</span>
+                    <span id="paymentCardsList" class="text-md font-bold text-purple-600 text-right"></span>
+                </div>
+            </div>
+
+            <div class="mt-4 space-y-3">
+                <input 
+                    type="text" 
+                    id="payerName" 
+                    placeholder="Nombre y Apellido" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500"
+                    required
+                >
+                <input 
+                    type="tel" 
+                    id="payerPhone" 
+                    placeholder="Número de Teléfono (Ej: 04121234567)" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500"
+                    required
+                >
+                <input 
+                    type="text" 
+                    id="referenceDigits" 
+                    placeholder="Últimos 4 dígitos de la referencia de Pago Móvil" 
+                    maxlength="4"
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500"
+                    required
+                >
+                
+                <div class="p-3 border border-purple-300 rounded-lg bg-purple-50">
+                    <label for="paymentProof" class="block text-sm font-medium text-purple-700 mb-2">📸 Sube tu Comprobante de Pago (Capture de Pantalla):</label>
+                    <input 
+                        type="file" 
+                        id="paymentProof" 
+                        accept="image/*" 
+                        class="w-full text-sm text-gray-900 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-purple-100 file:text-purple-700 hover:file:bg-purple-200"
+                        required
+                    >
+                </div>
+
+            </div>
+            
+            <div id="paymentMessage" class="mt-4 text-center text-red-500 font-semibold hidden"></div>
+
+            <div class="mt-6 pt-4 border-t text-center">
+                 <button 
+                    onclick="submitPurchaseToFirebase()" 
+                    class="w-full px-6 py-3 bg-green-500 text-white font-semibold rounded-lg hover:bg-green-600 transition duration-150 shadow-xl active:scale-[0.98]"
+                >
+                    Confirmar Reserva y Enviar Comprobante
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // =========================================================================
+        // 🔑 GESTIÓN DE FIREBASE Y VARIABLES GLOBALES
+        // =========================================================================
+        const TOTAL_CARDS = 75; 
+        const CARD_PRICE = 300.00; 
+        let selectedCards = [];
+        let cardToPreview = null; 
+        const BINGO_START_TIME = 'November 16, 2025 20:00:00'; 
+        const BINGO_DATE = new Date(BINGO_START_TIME).getTime(); 
+        const RESERVATION_DURATION_MS = 5 * 60 * 1000; 
+        
+        const CARD_SALES_COLLECTION = 'ventasConfirmadas'; // Vendidas (Admin)
+        const PENDING_RESERVATIONS_COLLECTION = 'reservasPendientes'; // Reservadas (Cliente)
+
+        // Datos de Pago Móvil actualizados
+        const PAYMENT_DATA = {
+            bank: '0108 (Provincial BBVA)',
+            cedula: 'V25822059',
+            phone: '04129546751',
+        };
+        document.getElementById('bankInfo').textContent = PAYMENT_DATA.bank.split('(')[0].trim() + ' (Provincial BBVA)';
+        document.getElementById('idInfo').textContent = PAYMENT_DATA.cedula;
+        document.getElementById('phoneInfo').textContent = PAYMENT_DATA.phone;
+        
+        let liveSalesData = {}; // { "1": { status: 'SOLD', name: '...' } }
+        let paymentTimerInterval;
+
+        // =========================================================================
+        // 📡 FUNCIÓN PRINCIPAL: SINCRONIZACIÓN EN TIEMPO REAL (FIRESTORE)
+        // =========================================================================
+
+        /**
+         * Escucha los cambios en las colecciones de Firebase y actualiza el estado
+         * de las tablas en tiempo real para todos los clientes.
+         */
+        function startRealtimeSync() {
+            // 1. Escuchar las Ventas Confirmadas (Estado: VENDIDO - VERDE)
+            db.collection(CARD_SALES_COLLECTION).onSnapshot(snapshot => {
+                snapshot.docChanges().forEach(change => {
+                    const data = change.doc.data();
+                    data.cards.forEach(cardNum => {
+                        liveSalesData[cardNum.toString()] = { status: 'SOLD', name: data.name, phone: data.phone, file: `tabla_${cardNum}.png` };
+                    });
+                });
+                updateAvailableCount();
+                // Si el modal está abierto, regeneramos los botones
+                if (document.getElementById('cardSelectionModal').style.display === 'flex') {
+                    generateCardButtons();
+                }
+            });
+
+            // 2. Escuchar las Reservas Pendientes (Estado: RESERVADO - NARANJA)
+            db.collection(PENDING_RESERVATIONS_COLLECTION).onSnapshot(snapshot => {
+                snapshot.docChanges().forEach(change => {
+                    const data = change.doc.data();
+                    const now = new Date().getTime();
+                    
+                    data.cards.forEach(cardNum => {
+                        const tableNumStr = cardNum.toString();
+                        // Si la reserva ha expirado (más de 5 minutos) O el admin la elimina, NO se añade
+                        if (now - data.timestamp < RESERVATION_DURATION_MS && change.type !== 'removed') {
+                             // Solo se añade si no está vendida (SOLD)
+                             if (liveSalesData[tableNumStr]?.status !== 'SOLD') {
+                                liveSalesData[tableNumStr] = { 
+                                    status: 'RESERVED', 
+                                    reservedBy: data.phone, 
+                                    timestamp: data.timestamp
+                                };
+                            }
+                        } else if (change.type === 'removed') {
+                             // Si el admin la eliminó, la quitamos
+                             delete liveSalesData[tableNumStr];
+                        }
+                    });
+                });
+                updateAvailableCount();
+                if (document.getElementById('cardSelectionModal').style.display === 'flex') {
+                    generateCardButtons();
+                }
+            });
+            
+            // Inicializar Admin Dashboard si está logueado
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    showAdminDashboard();
+                }
+            });
+        }
+        
+        // =========================================================================
+        // FUNCIÓN DE UTILIDAD: MANEJO DE ESTADOS Y CONTEOS
+        // =========================================================================
+        
+        /**
+         * Determina el estado de un cartón (Disponible, Seleccionado, Reservado, Vendido).
+         * Prioridad: SOLD > RESERVED > SELECTED > AVAILABLE
+         */
+        function getCardStatus(cardNum) {
+            const tableNumStr = cardNum.toString();
+            const now = new Date().getTime();
+            
+            const liveData = liveSalesData[tableNumStr];
+
+            if (liveData?.status === 'SOLD') {
+                return 'sold'; // VERDE (Vendido/Confirmado)
+            } 
+            
+            if (liveData?.status === 'RESERVED') {
+                // Comprobación de tiempo de reserva para liberar.
+                if (now - liveData.timestamp > RESERVATION_DURATION_MS) {
+                    // Si expiró, se puede considerar "expired" (vuelve a disponible).
+                    // En realidad, se limpiará cuando el admin la borre o la nueva reserva la sobreescriba.
+                    return 'available';
+                }
+                return 'reserved'; // NARANJA (Reservado/Pendiente de Admin)
+            }
+            
+            if (selectedCards.includes(cardNum)) {
+                return 'selected'; // AMARILLO (Seleccionado por el cliente actual)
+            }
+            
+            return 'available'; // MORADO (Disponible)
+        }
+
+        function updateAvailableCount() {
+             let soldCount = 0;
+             let reservedCount = 0;
+            
+             for (const key in liveSalesData) {
+                 if (liveSalesData[key].status === 'SOLD') {
+                     soldCount++;
+                 } else if (liveSalesData[key].status === 'RESERVED') {
+                     // Solo contar si la reserva no ha expirado
+                     if (new Date().getTime() - liveSalesData[key].timestamp <= RESERVATION_DURATION_MS) {
+                         reservedCount++;
+                     }
+                 }
+             }
+             
+            // El conteo de disponibles solo incluye los vendidos. Las reservas se liberan
+            // automáticamente en el `getCardStatus` si ha pasado el tiempo.
+            const availableCount = TOTAL_CARDS - soldCount;
+            document.getElementById('availableCount').textContent = availableCount;
+            // Opcional: Mostrar también el número de reservas
+            // document.getElementById('reservedCount').textContent = reservedCount; 
+        }
+
+        // =========================================================================
+        // FUNCIONES MODAL DE SELECCIÓN (REFLEJANDO TIEMPO REAL)
+        // =========================================================================
+
+        // ** (showCardSelectionModal, hideCardSelectionModal, updateTotalCostDisplay se mantienen) **
+
+        function generateCardButtons() {
+            const container = document.getElementById('cardListContainer');
+            container.innerHTML = '';
+            
+            for (let i = 1; i <= TOTAL_CARDS; i++) {
+                const status = getCardStatus(i);
+                let statusClass = `status-${status}`;
+                const tableNumStr = i.toString();
+
+                const itemContainer = document.createElement('div');
+                itemContainer.className = `card-item-container ${statusClass}`;
+                itemContainer.dataset.cardNum = i;
+                
+                let titleText;
+                if (status === 'sold') {
+                    titleText = `Tabla vendida a ${liveSalesData[tableNumStr]?.name || 'Jugador Asignado'}`;
+                } else if (status === 'reserved') {
+                    titleText = 'Tabla reservada (5 min)';
+                } else {
+                    titleText = `Tabla N° ${i}`;
+                }
+                itemContainer.title = titleText;
+
+                const ball = document.createElement('div');
+                ball.className = 'bingo-ball';
+                ball.textContent = i;
+                
+                const verTag = document.createElement('div');
+                verTag.className = 'ver-tag';
+                
+                if (status === 'sold') {
+                    verTag.textContent = 'VENDIDA';
+                    itemContainer.onclick = () => showCardPreviewModal(i);
+                } else if (status === 'reserved') {
+                    verTag.textContent = 'RESERVA';
+                    itemContainer.onclick = () => showCardPreviewModal(i);
+                } else if (status === 'selected') {
+                     verTag.textContent = 'OK'; 
+                     itemContainer.onclick = () => showCardPreviewModal(i); // Usar preview para desseleccionar
+                } else { // available
+                     verTag.textContent = 'VER';
+                     itemContainer.onclick = () => showCardPreviewModal(i);
+                }
+                
+                itemContainer.appendChild(ball);
+                itemContainer.appendChild(verTag);
+                container.appendChild(itemContainer);
+            }
+        }
+
+        // ** (toggleCardSelection, updatePreviewModalLoQuieroBtn, selectCardFromPreview se adaptan a getCardStatus) **
+
+        function toggleCardSelection(cardNum, itemContainer) {
+            const status = getCardStatus(cardNum);
+            const verTag = itemContainer ? itemContainer.querySelector('.ver-tag') : null;
+            const index = selectedCards.indexOf(cardNum);
+            
+            if (status === 'sold' || status === 'reserved') return;
+            
+            if (index > -1) {
+                selectedCards.splice(index, 1);
+                if (itemContainer) {
+                    itemContainer.className = 'card-item-container status-available';
+                }
+                if (verTag) verTag.textContent = 'VER';
+
+            } else {
+                selectedCards.push(cardNum);
+                if (itemContainer) {
+                    itemContainer.className = 'card-item-container status-selected';
+                }
+                 if (verTag) verTag.textContent = 'OK';
+            }
+            selectedCards.sort((a, b) => a - b);
+            updateTotalCostDisplay();
+            
+            if (document.getElementById('cardPreviewModal').style.display === 'flex' && cardToPreview === cardNum) {
+                updatePreviewModalLoQuieroBtn(cardNum);
+            }
+        }
+        
+        function updatePreviewModalLoQuieroBtn(cardNumber) {
+            const loQuieroBtn = document.getElementById('previewLoQuieroBtn');
+            const status = getCardStatus(cardNumber);
+            const isSelected = selectedCards.includes(cardNumber);
+
+            if (status === 'sold') {
+                loQuieroBtn.textContent = 'VENDIDO';
+                loQuieroBtn.disabled = true;
+                loQuieroBtn.className = 'px-6 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md flex items-center opacity-70 cursor-not-allowed';
+            } else if (status === 'reserved') {
+                loQuieroBtn.textContent = 'RESERVADO';
+                loQuieroBtn.disabled = true;
+                loQuieroBtn.className = 'px-6 py-2 bg-orange-600 text-white font-semibold rounded-lg shadow-md flex items-center opacity-70 cursor-not-allowed';
+            } else if (isSelected) {
+                loQuieroBtn.innerHTML = '<svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg> DEJAR';
+                loQuieroBtn.disabled = false;
+                loQuieroBtn.className = 'px-6 py-2 bg-gray-600 text-white font-semibold rounded-lg hover:bg-gray-700 transition duration-150 shadow-md active:scale-[0.98] flex items-center';
+            } else {
+                loQuieroBtn.innerHTML = '<svg class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg> LO QUIERO';
+                loQuieroBtn.disabled = false;
+                loQuieroBtn.className = 'px-6 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition duration-150 shadow-md active:scale-[0.98] flex items-center';
+            }
+        }
+        
+        // =========================================================================
+        // FUNCIONES MODAL DE PAGO (PASO 3 - GESTIÓN DEL CRONÓMETRO PERSISTENTE)
+        // =========================================================================
+
+        let paymentTimerEndByPhone = JSON.parse(localStorage.getItem('OMEGA_PAYMENT_TIMERS')) || {};
+
+        function preparePayment() {
+            if (selectedCards.length === 0) {
+                alert('Por favor, selecciona al menos una Tabla para continuar.');
+                return;
+            }
+            
+            hideCardSelectionModal();
+            
+            const total = selectedCards.length * CARD_PRICE;
+            const tablesList = selectedCards.join(', ');
+            const totalFormatted = total.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+            document.getElementById('paymentTotalCost').textContent = `Bs. ${totalFormatted}`;
+            document.getElementById('paymentCardsList').textContent = tablesList;
+            
+            // Limpiar campos, pero no el teléfono si ya estaba
+            document.getElementById('payerName').value = localStorage.getItem('OMEGA_LAST_NAME') || '';
+            document.getElementById('payerPhone').value = localStorage.getItem('OMEGA_LAST_PHONE') || '';
+            document.getElementById('referenceDigits').value = '';
+            document.getElementById('paymentProof').value = '';
+            document.getElementById('paymentMessage').textContent = '';
+            document.getElementById('paymentMessage').classList.add('hidden');
+            
+            document.getElementById('paymentProcessModal').style.display = 'flex';
+            
+            // Si hay un teléfono guardado, intenta iniciar el contador inmediatamente
+            const initialPhone = document.getElementById('payerPhone').value.trim().replace(/[^0-9]/g, '');
+            if (initialPhone.length >= 10) {
+                 startContinuousPaymentTimer(initialPhone);
+            }
+        }
+        
+        function startContinuousPaymentTimer(phoneNumber) {
+            clearInterval(paymentTimerInterval);
+            
+            const now = new Date().getTime();
+            let timerEnd;
+            let storedEnd = paymentTimerEndByPhone[phoneNumber];
+
+            // 1. Verificar si hay un temporizador previo asociado a este teléfono
+            if (storedEnd && storedEnd > now) {
+                timerEnd = storedEnd;
+            } else {
+                // 2. Si no hay o ya expiró, iniciar uno nuevo de 5 minutos
+                timerEnd = now + RESERVATION_DURATION_MS;
+                paymentTimerEndByPhone[phoneNumber] = timerEnd;
+                localStorage.setItem('OMEGA_PAYMENT_TIMERS', JSON.stringify(paymentTimerEndByPhone));
+                
+                // 3. Crear o actualizar la reserva temporal en Firebase
+                const reservationRef = db.collection(PENDING_RESERVATIONS_COLLECTION).doc(phoneNumber);
+                reservationRef.set({
+                    phone: phoneNumber,
+                    timestamp: now,
+                    cards: selectedCards,
+                    totalAmount: selectedCards.length * CARD_PRICE,
+                    status: 'PENDING_UPLOAD',
+                    // name y reference se añaden al submit, no ahora
+                }).then(() => {
+                    console.log(`Reserva temporal para ${phoneNumber} registrada en Firebase.`);
+                }).catch(error => {
+                    console.error("Error al registrar reserva temporal: ", error);
+                });
+            }
+
+            // Guardar el último teléfono para persistencia de campos
+            localStorage.setItem('OMEGA_LAST_PHONE', phoneNumber);
+
+            paymentTimerInterval = setInterval(() => {
+                const now = new Date().getTime();
+                const distance = timerEnd - now;
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                const timerElement = document.getElementById('paymentTimer');
+
+                if (distance < 0) {
+                    clearInterval(paymentTimerInterval);
+                    timerElement.textContent = '¡TIEMPO AGOTADO!';
+                    // El cronómetro está expirado. El cliente pierde la reserva
+                    const reservationRef = db.collection(PENDING_RESERVATIONS_COLLECTION).doc(phoneNumber);
+                    reservationRef.delete().then(() => {
+                        console.log(`Reserva temporal para ${phoneNumber} eliminada por tiempo agotado.`);
+                        alert('¡Tiempo de reserva agotado! Las tablas han sido liberadas.');
+                        hidePaymentProcessModal();
+                        selectedCards = []; 
+                        generateCardButtons();
+                    }).catch(error => {
+                         console.error("Error al eliminar reserva por tiempo agotado: ", error);
+                    });
+                    
+                    delete paymentTimerEndByPhone[phoneNumber];
+                    localStorage.setItem('OMEGA_PAYMENT_TIMERS', JSON.stringify(paymentTimerEndByPhone));
+                } else {
+                    timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+            }, 1000);
+        }
+        
+        document.getElementById('payerPhone').addEventListener('blur', function() {
+            const phone = this.value.trim().replace(/[^0-9]/g, '');
+            if (phone.length >= 10) {
+                startContinuousPaymentTimer(phone);
+            }
+        });
+
+
+        /**
+         * Sube el comprobante de pago a Firebase Storage y actualiza la reserva en Firestore.
+         */
+        async function submitPurchaseToFirebase() {
+            const payerName = document.getElementById('payerName').value.trim();
+            const payerPhone = document.getElementById('payerPhone').value.trim().replace(/[^0-9]/g, '');
+            const referenceDigits = document.getElementById('referenceDigits').value.trim();
+            const paymentProofFile = document.getElementById('paymentProof').files[0];
+            const paymentMessageElement = document.getElementById('paymentMessage');
+
+            paymentMessageElement.classList.add('hidden');
+
+            if (!payerName || payerPhone.length < 10 || referenceDigits.length !== 4 || !paymentProofFile) {
+                paymentMessageElement.textContent = '¡Error! Completa Nombre/Apellido, Teléfono, Referencia (4 dígitos) y sube el Comprobante.';
+                paymentMessageElement.classList.remove('hidden');
+                return;
+            }
+            
+            // 1. Verificar si el cronómetro ya expiró
+            const now = new Date().getTime();
+            if (paymentTimerEndByPhone[payerPhone] && paymentTimerEndByPhone[payerPhone] < now) {
+                paymentMessageElement.textContent = '¡Error! Tu tiempo de reserva ha expirado. Selecciona tus tablas de nuevo.';
+                paymentMessageElement.classList.remove('hidden');
+                return;
+            }
+            
+            // 2. Guardar último nombre y teléfono en localStorage
+            localStorage.setItem('OMEGA_LAST_NAME', payerName);
+            
+            // 3. Subir el archivo (Comprobante) a Firebase Storage
+            const storageRef = storage.ref();
+            const fileExtension = paymentProofFile.name.split('.').pop();
+            const fileName = `${payerPhone}_${new Date().getTime()}.${fileExtension}`;
+            const fileRef = storageRef.child(`comprobantes/${fileName}`);
+            
+            try {
+                // Subir archivo
+                const uploadTask = await fileRef.put(paymentProofFile);
+                const downloadURL = await uploadTask.ref.getDownloadURL();
+
+                // 4. Actualizar la reserva en Firestore con los datos finales
+                const reservationRef = db.collection(PENDING_RESERVATIONS_COLLECTION).doc(payerPhone);
+                await reservationRef.update({
+                    name: payerName,
+                    reference: referenceDigits,
+                    proofURL: downloadURL,
+                    timestamp: now, // Actualizar el timestamp para resetear el cronómetro de la reserva
+                    status: 'PENDING_CONFIRMATION', // Listo para que el Admin apruebe
+                });
+
+                // 5. Finalizar la transacción
+                clearInterval(paymentTimerInterval);
+                delete paymentTimerEndByPhone[payerPhone];
+                localStorage.setItem('OMEGA_PAYMENT_TIMERS', JSON.stringify(paymentTimerEndByPhone));
+                
+                triggerConfetti();
+
+                setTimeout(() => {
+                    hidePaymentProcessModal();
+                    selectedCards = []; 
+                    alert(`¡Reserva Exitosa! Su pago está siendo verificado. Sus tablas (${document.getElementById('paymentCardsList').textContent}) están RESERVADAS. Revise su estado en el panel de consulta.`);
+                    // La regeneración de botones y actualización de estados se maneja por la sincronización en tiempo real.
+                }, 1000); 
+
+            } catch (error) {
+                console.error("Error en la subida y registro de la reserva: ", error);
+                paymentMessageElement.textContent = 'Error al procesar el pago. Por favor, intenta de nuevo o contacta al administrador.';
+                paymentMessageElement.classList.remove('hidden');
+            }
+        }
+        
+        // =========================================================================
+        // FUNCIÓN: PANEL DE ADMINISTRACIÓN (LÓGICA)
+        // =========================================================================
+        
+        function showAdminPanel() {
+            document.getElementById('clientContent').classList.add('hidden');
+            document.getElementById('adminPanel').classList.remove('hidden');
+            
+            // Comprobar si ya está logueado
+            if (auth.currentUser) {
+                showAdminDashboard();
+            } else {
+                document.getElementById('adminLogin').classList.remove('hidden');
+                document.getElementById('adminDashboard').classList.add('hidden');
+            }
+        }
+        
+        function showClientPanel() {
+            document.getElementById('clientContent').classList.remove('hidden');
+            document.getElementById('adminPanel').classList.add('hidden');
+        }
+        
+        function adminLogin() {
+            const email = document.getElementById('adminEmail').value;
+            const password = document.getElementById('adminPassword').value;
+            const errorElement = document.getElementById('adminLoginError');
+            errorElement.classList.add('hidden');
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    // Logueado con éxito
+                    showAdminDashboard();
+                })
+                .catch((error) => {
+                    errorElement.textContent = `Error: ${error.message}`;
+                    errorElement.classList.remove('hidden');
+                });
+        }
+        
+        function adminLogout() {
+            auth.signOut().then(() => {
+                document.getElementById('adminLogin').classList.remove('hidden');
+                document.getElementById('adminDashboard').classList.add('hidden');
+                showClientPanel();
+            }).catch((error) => {
+                 console.error("Error al cerrar sesión: ", error);
+            });
+        }
+        
+        /**
+         * Muestra la lista de reservas pendientes y confirmadas en el dashboard.
+         */
+        function showAdminDashboard() {
+            document.getElementById('adminLogin').classList.add('hidden');
+            document.getElementById('adminDashboard').classList.remove('hidden');
+            
+            // 1. Cargar Reservas Pendientes (PENDING_CONFIRMATION)
+            db.collection(PENDING_RESERVATIONS_COLLECTION)
+                .where('status', '==', 'PENDING_CONFIRMATION')
+                .onSnapshot(snapshot => {
+                    const list = document.getElementById('pendingCardsList');
+                    list.innerHTML = '';
+                    document.getElementById('pendingCount').textContent = snapshot.size;
+
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        const cardDiv = document.createElement('div');
+                        cardDiv.className = 'bg-yellow-50 p-4 rounded-lg shadow-md border-l-4 border-yellow-500';
+                        cardDiv.innerHTML = `
+                            <p class="font-bold text-lg text-gray-800">Tablas N°: <span class="text-purple-600">${data.cards.join(', ')}</span></p>
+                            <p class="text-sm">Nombre: ${data.name}</p>
+                            <p class="text-sm">Teléfono: ${data.phone}</p>
+                            <p class="text-sm">Monto: Bs. ${data.totalAmount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</p>
+                            <p class="text-sm font-semibold mt-2">Ref: ****${data.reference}</p>
+                            
+                            <a href="${data.proofURL}" target="_blank" class="text-xs text-blue-500 hover:text-blue-700 underline block mt-3">Ver Comprobante de Pago</a>
+                            
+                            <div class="mt-4 flex gap-2">
+                                <button onclick="confirmPayment('${doc.id}', '${data.name}', '${data.phone}', [${data.cards.join(',')}])" 
+                                    class="flex-1 px-3 py-2 bg-green-500 text-white text-sm font-semibold rounded hover:bg-green-600">
+                                    APROBAR (VENDER)
+                                </button>
+                                <button onclick="rejectReservation('${doc.id}', [${data.cards.join(',')}])" 
+                                    class="px-3 py-2 bg-red-500 text-white text-sm font-semibold rounded hover:bg-red-600">
+                                    RECHAZAR
+                                </button>
+                            </div>
+                        `;
+                        list.appendChild(cardDiv);
+                    });
+            });
+
+            // 2. Cargar Ventas Confirmadas (SOLD)
+            db.collection(CARD_SALES_COLLECTION)
+                .onSnapshot(snapshot => {
+                    const list = document.getElementById('soldCardsList');
+                    list.innerHTML = '';
+                    document.getElementById('soldCount').textContent = snapshot.size;
+
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        const cardDiv = document.createElement('div');
+                        cardDiv.className = 'bg-green-50 p-4 rounded-lg shadow-md border-l-4 border-green-500';
+                        cardDiv.innerHTML = `
+                            <p class="font-bold text-lg text-gray-800">Tablas N°: <span class="text-green-600">${data.cards.join(', ')}</span></p>
+                            <p class="text-sm">Vendidas a: ${data.name}</p>
+                            <p class="text-sm">Teléfono: ${data.phone}</p>
+                             <div class="mt-3 text-right">
+                                <button onclick="deleteSoldCard('${doc.id}', [${data.cards.join(',')}])" 
+                                    class="px-3 py-1 bg-red-400 text-white text-xs font-semibold rounded hover:bg-red-500">
+                                    Eliminar Venta
+                                </button>
+                            </div>
+                        `;
+                        list.appendChild(cardDiv);
+                    });
+                });
+        }
+        
+        /**
+         * Confirma el pago y mueve la reserva de PENDIENTE a VENDIDA.
+         * @param {string} docId - ID del documento en reservasPendientes (es el teléfono del jugador).
+         * @param {string} playerName - Nombre del jugador.
+         * @param {string} playerPhone - Teléfono del jugador.
+         * @param {number[]} cardNumbers - Array de números de tabla.
+         */
+        function confirmPayment(docId, playerName, playerPhone, cardNumbers) {
+            if (!confirm(`¿Estás seguro de CONFIRMAR la venta y asignar las Tablas N° ${cardNumbers.join(', ')} a ${playerName}?`)) {
+                return;
+            }
+
+            // 1. Crear el registro en Ventas Confirmadas
+            db.collection(CARD_SALES_COLLECTION).doc(docId).set({
+                name: playerName,
+                phone: playerPhone,
+                cards: cardNumbers,
+                saleDate: firebase.firestore.FieldValue.serverTimestamp(),
+            })
+            .then(() => {
+                // 2. Eliminar el registro de Reservas Pendientes
+                return db.collection(PENDING_RESERVATIONS_COLLECTION).doc(docId).delete();
+            })
+            .then(() => {
+                alert(`¡Venta de Tablas N° ${cardNumbers.join(', ')} confirmada con éxito!`);
+                // La sincronización en tiempo real actualizará la vista del cliente.
+            })
+            .catch(error => {
+                console.error("Error al confirmar la venta:", error);
+                alert("Hubo un error al procesar la venta. Revisa la consola.");
+            });
+        }
+
+        /**
+         * Rechaza la reserva y libera las tablas.
+         * @param {string} docId - ID del documento en reservasPendientes (es el teléfono del jugador).
+         */
+        function rejectReservation(docId, cardNumbers) {
+            if (!confirm(`¿Estás seguro de RECHAZAR la reserva y liberar las Tablas N° ${cardNumbers.join(', ')}?`)) {
+                return;
+            }
+             
+            // 1. Eliminar el registro de Reservas Pendientes
+             db.collection(PENDING_RESERVATIONS_COLLECTION).doc(docId).delete()
+             .then(() => {
+                 // 2. Eliminar el temporizador persistente del cliente (opcional pero recomendable)
+                 delete paymentTimerEndByPhone[docId];
+                 localStorage.setItem('OMEGA_PAYMENT_TIMERS', JSON.stringify(paymentTimerEndByPhone));
+                 
+                 alert(`Reserva de Tablas N° ${cardNumbers.join(', ')} rechazada y liberada.`);
+             })
+             .catch(error => {
+                 console.error("Error al rechazar la reserva:", error);
+                 alert("Hubo un error al rechazar la reserva. Revisa la consola.");
+             });
+        }
+        
+        /**
+         * Elimina una venta ya confirmada (ej. por error). Esto libera las tablas.
+         */
+         function deleteSoldCard(docId, cardNumbers) {
+             if (!confirm(`ADVERTENCIA: ¿Estás seguro de ELIMINAR la venta de las Tablas N° ${cardNumbers.join(', ')}? Esto las hará DISPONIBLES de nuevo.`)) {
+                return;
+            }
+             
+             db.collection(CARD_SALES_COLLECTION).doc(docId).delete()
+             .then(() => {
+                 alert(`Venta de Tablas N° ${cardNumbers.join(', ')} eliminada. Tablas liberadas.`);
+             })
+             .catch(error => {
+                 console.error("Error al eliminar la venta:", error);
+                 alert("Hubo un error al eliminar la venta. Revisa la consola.");
+             });
+         }
+
+
+        // =========================================================================
+        // FUNCIÓN: CONSULTA POR TELÉFONO y NÚMERO DE TABLA (ADAPTADO A FIREBASE)
+        // =========================================================================
+
+        async function searchCardByPhone() {
+            const phoneInput = document.getElementById('searchPhoneInput');
+            const searchPhone = phoneInput.value.trim().replace(/[^0-9]/g, ''); 
+            
+            const phoneResultArea = document.getElementById('phoneResultArea');
+            const phoneCardsList = document.getElementById('phoneCardsList');
+            const assignedPlayerNamePhone = document.getElementById('assignedPlayerNamePhone');
+            
+            showMessage('', 'clear');
+            phoneResultArea.classList.add('hidden');
+            phoneCardsList.innerHTML = '';
+            
+            if (searchPhone.length < 10) {
+                showMessage("Por favor, ingresa un número de teléfono completo (mín. 10 dígitos).", 'red');
+                return;
+            }
+
+            // 1. Buscar en Ventas Confirmadas
+            try {
+                const doc = await db.collection(CARD_SALES_COLLECTION).doc(searchPhone).get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    const foundCards = data.cards;
+                    const playerName = data.name;
+                    
+                    assignedPlayerNamePhone.textContent = playerName;
+                    
+                    foundCards.forEach(cardNum => {
+                        const cardDiv = document.createElement('div');
+                        cardDiv.className = 'text-center p-2 border border-green-500 rounded-lg shadow-md bg-white';
+                        
+                        cardDiv.innerHTML = `
+                            <p class="font-bold text-lg text-green-700">Tabla ${cardNum}</p>
+                            <img src="./tablas/tabla_${cardNum}.png" alt="Tabla ${cardNum}" class="bingo-card-image w-full h-auto rounded-md mt-2 mx-auto"
+                                onerror="this.onerror=null; this.src='https://placehold.co/150x150/15803d/FFFFFF?text=TABLA%20${cardNum}';"
+                            />
+                        `;
+                        phoneCardsList.appendChild(cardDiv);
+                    });
+
+                    phoneResultArea.classList.remove('hidden');
+                    showMessage(`¡Se encontraron ${foundCards.length} Tablas asignadas a ${playerName} (PAGO CONFIRMADO)!`, 'green');
+                    return;
+
+                } else {
+                    showMessage(`El número ${phoneInput.value} no tiene Tablas asignadas o no está registrado.`, 'yellow');
+                }
+                
+            } catch (error) {
+                console.error("Error al buscar tabla por teléfono:", error);
+                showMessage("Error al consultar la base de datos.", 'red');
+            }
+        }
+
+
+        function searchCard() {
+            const inputElement = document.getElementBy
